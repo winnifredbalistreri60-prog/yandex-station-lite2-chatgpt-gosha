@@ -13,7 +13,11 @@ start|restart)
         printf "nameserver 77.88.8.8\nnameserver 1.1.1.1\n" > /data/resolv.conf.tail
         chmod 644 /data/resolv.conf.tail
     fi
+    mkdir -p /data/quasar
     touch /data/quasar/activate_adb_quasmodrom /data/quasar/activate_network_adb 2>/dev/null || true
+    if ! grep -q '^[[:space:]]*network=' /bkupgrade/data/wpa_supplicant.conf 2>/dev/null; then
+        /usr/sbin/rescue-ap.sh watch >/tmp/rescue-ap.log 2>&1 &
+    fi
     ;;
 stop) ;;
 esac

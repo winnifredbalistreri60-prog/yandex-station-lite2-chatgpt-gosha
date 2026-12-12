@@ -57,12 +57,17 @@
   - `/data/resolv.conf.tail` (симлинк `/etc/resolv.conf.tail`) добавляет резервные DNS `77.88.8.8` и `1.1.1.1` через штатный hook `dhcpcd`;
   - компактный init-скрипт [scripts/S98zautonomy](scripts/S98zautonomy) перед стартом `S99quasar` проверяет и при необходимости восстанавливает `/bkupgrade/ota`, `/data/resolv.conf.tail` и маркеры ADB;
   - на роутере в подсети колонки убраны переадресации DNS/HTTP/HTTPS на ПК (`station-dns` и `equasar` остановлены и сняты с автозапуска).
+- **Аварийная открытая Wi-Fi точка после сброса (`Lite2-ADB-Rescue`):**
+  - всё необходимое вшито прямо в корневой раздел `ubi0:rootfs` (`/usr/sbin/hostapd` из Debian `armhf`, микро-DHCPv4 сервер [scripts/rescue-dhcpd.c](scripts/rescue-dhcpd.c) на `5.4 КБ`, [scripts/rescue-ap.sh](scripts/rescue-ap.sh), [scripts/rescue-ap.conf](scripts/rescue-ap.conf) и `denyinterfaces p2p0` в `/etc/dhcpcd.conf`);
+  - **активируется только при отсутствии настроенного Wi-Fi** (если в `/bkupgrade/data/wpa_supplicant.conf` нет ни одного блока `network=`, например после сброса к заводским): поднимает на интерфейсе `p2p0` открытую сеть `Lite2-ADB-Rescue` без пароля, раздаёт IP из `10.10.10.10–49` и держит открытым сетевой ADB на `10.10.10.1:5555`;
+  - **автоматически выключается** (закрывает `hostapd`, `rescue-dhcpd` и кладёт `p2p0`), как только в `wpa_supplicant.conf` появляется настроенная Wi-Fi сеть. В обычной работе открытая точка доступа не вещает.
 
 ---
 
 ## Структура репозитория
 
-- [scripts/S98zautonomy](scripts/S98zautonomy) — компактный init-страж автономности (`/bkupgrade/ota`, резервный DNS и маркеры ADB перед `S99quasar`).
+- [scripts/S98zautonomy](scripts/S98zautonomy) — компактный init-страж автономности (`/bkupgrade/ota`, резервный DNS, маркеры ADB и запуск аварийной точки доступа при отсутствии Wi-Fi).
+- [scripts/rescue-ap.sh](scripts/rescue-ap.sh), [scripts/rescue-ap.conf](scripts/rescue-ap.conf), [scripts/rescue-dhcpd.c](scripts/rescue-dhcpd.c) — открытая Wi-Fi точка доступа `Lite2-ADB-Rescue` (`10.10.10.1:5555`) и мини-DHCPv4 сервер для восстановления ADB после сброса.
 
 - [docs/01-retail-recovery-and-patch.md](docs/01-retail-recovery-and-patch.md) — диагностика памяти MTD/UBI, восстановление `retail` из `factory-10`, патч CA-бандла, постоянная блокировка OTA, SSH (`dropbear`) и Wi-Fi 2.4 ГГц.
 - [docs/02-xray-and-alisa-voice.md](docs/02-xray-and-alisa-voice.md) — SSH-ключи, установка Alisa Voice 0.3.12, настройка Xray с обходом Яндекса, зелёная подсветка и проверка автономного ребута.
