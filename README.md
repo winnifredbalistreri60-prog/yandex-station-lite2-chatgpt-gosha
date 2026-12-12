@@ -43,7 +43,26 @@
 
 ---
 
+## Полная автономность без ПК (`eQuasar` и `station-dns` больше не нужны)
+
+После настройки постоянной прошивки `retail 0.369.1.50` колонка работает полностью самостоятельно: ПК можно выключать, а сама защита вшита на устройстве.
+
+- **Почему локальный TLS-прокси `eQuasar` больше не нужен:**
+  - служба `updatesd` полностью отключена (`--updatesd` удалён из `/system/vendor/quasar/launch.json` и `/data/opt/alisa-standalone/launch.bridge.json`), ключ `ota_script.pub` и `device_ota_update.sh` заменены заглушками, а `/bkupgrade/ota` занят обычным файлом;
+  - в `ca-certificates.crt` сохранены все корневые сертификаты retail-сборки — колонка напрямую работает с `quasar.yandex.net` без локальной подмены TLS.
+- **Защита доступа от облака (`activate_adb.sh` + `chattr +i` + `dropbear`):**
+  - `SSH` (`dropbear :2222` через `S99zdropbear`) вообще не зависит от сервисов Яндекса;
+  - в `/system/vendor/quasar/activate_adb.sh` добавлена защита, игнорирующая команду `deactivate` (второй слой поверх `chattr +i` на `/data/quasar/activate_adb_quasmodrom` и `/data/quasar/activate_network_adb`).
+- **Резервный DNS и самовосстановление инвариантов (`S98zautonomy`):**
+  - `/data/resolv.conf.tail` (симлинк `/etc/resolv.conf.tail`) добавляет резервные DNS `77.88.8.8` и `1.1.1.1` через штатный hook `dhcpcd`;
+  - компактный init-скрипт [scripts/S98zautonomy](scripts/S98zautonomy) перед стартом `S99quasar` проверяет и при необходимости восстанавливает `/bkupgrade/ota`, `/data/resolv.conf.tail` и маркеры ADB;
+  - на роутере в подсети колонки убраны переадресации DNS/HTTP/HTTPS на ПК (`station-dns` и `equasar` остановлены и сняты с автозапуска).
+
+---
+
 ## Структура репозитория
+
+- [scripts/S98zautonomy](scripts/S98zautonomy) — компактный init-страж автономности (`/bkupgrade/ota`, резервный DNS и маркеры ADB перед `S99quasar`).
 
 - [docs/01-retail-recovery-and-patch.md](docs/01-retail-recovery-and-patch.md) — диагностика памяти MTD/UBI, восстановление `retail` из `factory-10`, патч CA-бандла, постоянная блокировка OTA, SSH (`dropbear`) и Wi-Fi 2.4 ГГц.
 - [docs/02-xray-and-alisa-voice.md](docs/02-xray-and-alisa-voice.md) — SSH-ключи, установка Alisa Voice 0.3.12, настройка Xray с обходом Яндекса, зелёная подсветка и проверка автономного ребута.

@@ -1,0 +1,20 @@
+#!/bin/sh
+# Self-healing autonomy guard before S99quasar.
+case "$1" in
+start|restart)
+    if [ -d /bkupgrade/ota ]; then
+        rm -rf /bkupgrade/ota
+    fi
+    if [ ! -f /bkupgrade/ota ]; then
+        printf "OTA_BLOCKED\n" > /bkupgrade/ota
+        chmod 600 /bkupgrade/ota
+    fi
+    if [ ! -s /data/resolv.conf.tail ]; then
+        printf "nameserver 77.88.8.8\nnameserver 1.1.1.1\n" > /data/resolv.conf.tail
+        chmod 644 /data/resolv.conf.tail
+    fi
+    touch /data/quasar/activate_adb_quasmodrom /data/quasar/activate_network_adb 2>/dev/null || true
+    ;;
+stop) ;;
+esac
+exit 0
