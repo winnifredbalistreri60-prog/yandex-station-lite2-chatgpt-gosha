@@ -25,6 +25,11 @@
      - ответ (`speaking`): 4-полосный голосовой эквалайзер, срабатывающий только при реальном росте `audio.audible_blocks` (или `last_server_state == "speaking"`) и масштабирующийся от числа блоков.
    - При закрытии чата плавно закрывает глазки (`o  o` → `-  -`), записывает в `original` последний кадр теневого `shadow` (куда `maind` продолжал писать точное время) и чисто размонтирует все 36 оверлеев.
    - Для быстрой проверки эффектов без вызова голосом предусмотрен автономный режим `./display preview`.
+5. **`button` ([gosha/button.c](../gosha/button.c)) — управление сенсорным диодом (`aw9610x` → `uinput`):**
+   - Запускается в `run.sh` **до** `profile.sh bridge`, захватывает `aw9610x` (`/dev/input/event2`, `EVIOCGRAB`) и создаёт виртуальный вход `gosha-touch` (`/dev/input/event3` через `/dev/uinput`), который подхватывает `maind --platformd`.
+   - **Одиночное короткое нажатие** на центр (`KEY_VOICECOMMAND = 582`, подтверждается после окна 320 мс): переключает **Алиса ↔ Гоша** (зелёная вспышка + `gosha-opening` + `alisa-standalone open` / `close`).
+   - **Двойное нажатие** (второе касание ≤ 320 мс после отпускания): **стоп / пауза** (закрывает ChatGPT если открыт, либо отправляет короткое штатное нажатие в `maind`).
+   - **Долгое удержание (≥ 800 мс)** и **кнопки громкости `-` / `+` (`114` / `115`):** пробрасываются в `maind` через `uinput` (громкость с нулевой задержкой). При остановке чисто отпускает `EVIOCGRAB` и удаляет `gosha-touch`.
 
 ---
 
@@ -44,7 +49,7 @@
 
 ```sh
 cd gosha
-bash build.sh    # собирает testpc, detect, display и vqe_tap.so
+bash build.sh    # собирает testpc, detect, display, button и vqe_tap.so
 ```
 
 Интеграция поверх установленного `Alisa Voice 0.3.12`:
@@ -53,7 +58,7 @@ bash build.sh    # собирает testpc, detect, display и vqe_tap.so
    ```sh
    python3 gosha/patch_run_sh.py run.sh.orig run.sh.patched
    ```
-3. Скопировать `run.sh`, `vqe_tap.so`, `gosha/detect`, `gosha/display`, `gosha/weights.bin`, создать маркер `/data/opt/alisa-standalone/gosha/enabled`, обновить `SHA256SUMS` и проверить `sha256sum -c SHA256SUMS`.
+3. Скопировать `run.sh`, `vqe_tap.so`, `gosha/detect`, `gosha/display`, `gosha/button`, `gosha/weights.bin`, создать маркер `/data/opt/alisa-standalone/gosha/enabled`, обновить `SHA256SUMS` и проверить `sha256sum -c SHA256SUMS`.
 
 ---
 

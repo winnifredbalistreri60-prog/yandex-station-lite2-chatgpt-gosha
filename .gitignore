@@ -13,6 +13,7 @@ support/
 testpc
 detect
 display
+button
 vqe_tap.so
 vless.json
 session.json

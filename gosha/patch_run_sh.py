@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Patch stock Alisa Voice run.sh to launch and clean up gosha/detect and gosha/display."""
+"""Patch stock Alisa Voice run.sh to launch and clean up gosha/detect, display, and button."""
 from pathlib import Path
 import sys
 
@@ -9,7 +9,8 @@ def patch_run_sh(src_path: Path, dst_path: Path) -> None:
 
     markers = [
         "        task_child_pid=''",
-        "            trap ':' HUP INT TERM",
+        "            \"$BASE/profile.sh\" stock || true",
+        "        trap 'exit 0' HUP INT TERM",
         "                echo 'Standalone runtime ready'",
     ]
     for m in markers:
@@ -18,7 +19,7 @@ def patch_run_sh(src_path: Path, dst_path: Path) -> None:
 
     s = s.replace(
         "        task_child_pid=''",
-        "        wake_pid=''\n        display_pid=''\n        task_child_pid=''",
+        "        wake_pid=''\n        display_pid=''\n        button_pid=''\n        task_child_pid=''",
         1,
     )
     s = s.replace(
@@ -33,6 +34,26 @@ def patch_run_sh(src_path: Path, dst_path: Path) -> None:
                 wait "$wake_pid" 2>/dev/null || true
             fi
             rm -f "$RUNTIME/gosha.sock" "$RUNTIME/gosha-enabled" "$RUNTIME/gosha-opening\"""",
+        1,
+    )
+    s = s.replace(
+        '            "$BASE/profile.sh" stock || true',
+        """            if [ -n "$button_pid" ]; then
+                kill "$button_pid" 2>/dev/null || true
+                wait "$button_pid" 2>/dev/null || true
+            fi
+            "$BASE/profile.sh" stock || true""",
+        1,
+    )
+    s = s.replace(
+        "        trap 'exit 0' HUP INT TERM\n        \"$BASE/profile.sh\" bridge",
+        """        trap 'exit 0' HUP INT TERM
+        if [ -x "$BASE/gosha/button" ] && [ -f "$BASE/gosha/enabled" ] && [ ! -e "$BASE/gosha/off" ]; then
+            (cd "$BASE/gosha" && exec ./button) >"$RUNTIME/gosha-button.log" 2>&1 &
+            button_pid=$!
+            sleep .4
+        fi
+        "$BASE/profile.sh" bridge""",
         1,
     )
     s = s.replace(

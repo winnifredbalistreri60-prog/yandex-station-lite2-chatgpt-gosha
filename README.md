@@ -30,12 +30,16 @@
 
 ---
 
-## Голосовые команды
+## Управление голосом и сенсорным диодом
 
 - **«Алиса …»** — обычная Алиса (работает напрямую, мимо VPN).
-- **«Гоша»** — мгновенная зелёная вспышка и запуск голосового чата с ChatGPT (`pulse-green`).
+- **«Гоша»** — мгновенная зелёная вспышка, открытие глаз на дисплее и запуск голосового чата с ChatGPT (`pulse-green`).
 - **«Гоша, хватит»** — выход из ChatGPT и возврат в режим ожидания.
 - Штатные резервные команды: «Алиса, открой чат», «Алиса, создай новый чат», «Алиса, закрой чат», «Алиса, открой предыдущий чат».
+- **Сенсорный диод ([button.c](gosha/button.c), через `uinput` `gosha-touch`):**
+  - **одиночное короткое нажатие:** переключение режима **Алиса ↔ Гоша** (ChatGPT);
+  - **двойное нажатие** (интервал до 320 мс): **стоп / пауза** (если ChatGPT открыт — закрывает его, иначе отправляет штатное нажатие в `maind`);
+  - **долгое удержание (от 0.8 с)** и **громкость `-` / `+`:** прозрачно передаются в `maind`.
 
 ---
 
@@ -44,7 +48,7 @@
 - [docs/01-retail-recovery-and-patch.md](docs/01-retail-recovery-and-patch.md) — диагностика памяти MTD/UBI, восстановление `retail` из `factory-10`, патч CA-бандла, постоянная блокировка OTA, SSH (`dropbear`) и Wi-Fi 2.4 ГГц.
 - [docs/02-xray-and-alisa-voice.md](docs/02-xray-and-alisa-voice.md) — SSH-ключи, установка Alisa Voice 0.3.12, настройка Xray с обходом Яндекса, зелёная подсветка и проверка автономного ребута.
 - [docs/03-gosha-wakeword.md](docs/03-gosha-wakeword.md) — устройство, обучение, сборка, интеграция и оптимизация задержки локального детектора «Гоша».
-- [gosha/](gosha/) — исходный код на C ([detect.c](gosha/detect.c), [display.c](gosha/display.c)), патч аудиоперехвата ([vqe_tap.patch](gosha/vqe_tap.patch)), скрипт сборки ([build.sh](gosha/build.sh)), пайплайн обучения и проверки ([synth.py](gosha/synth.py), [augment.py](gosha/augment.py), [features.py](gosha/features.py), [train.py](gosha/train.py), [holdout.py](gosha/holdout.py), [checkhold.py](gosha/checkhold.py)), готовые веса ([weights.bin](gosha/weights.bin)) и патчер `run.sh` ([patch_run_sh.py](gosha/patch_run_sh.py)).
+- [gosha/](gosha/) — исходный код на C ([detect.c](gosha/detect.c), [display.c](gosha/display.c), [button.c](gosha/button.c)), патч аудиоперехвата ([vqe_tap.patch](gosha/vqe_tap.patch)), скрипт сборки ([build.sh](gosha/build.sh)), пайплайн обучения и проверки ([synth.py](gosha/synth.py), [augment.py](gosha/augment.py), [features.py](gosha/features.py), [train.py](gosha/train.py), [holdout.py](gosha/holdout.py), [checkhold.py](gosha/checkhold.py)), готовые веса ([weights.bin](gosha/weights.bin)) и патчер `run.sh` ([patch_run_sh.py](gosha/patch_run_sh.py)).
 - [configs/](configs/) — шаблоны и init-скрипты без секретов ([vless.template.json](configs/vless.template.json), [S99zdropbear](configs/S99zdropbear), [S99zz-alisa-voice](configs/S99zz-alisa-voice), [device_ota_update.sh](configs/device_ota_update.sh), [alisa.wrapper.sh](configs/alisa.wrapper.sh)).
 
 ---
