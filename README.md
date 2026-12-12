@@ -61,11 +61,17 @@
   - всё необходимое вшито прямо в корневой раздел `ubi0:rootfs` (`/usr/sbin/hostapd` из Debian `armhf`, микро-DHCPv4 сервер [scripts/rescue-dhcpd.c](scripts/rescue-dhcpd.c) на `5.4 КБ`, [scripts/rescue-ap.sh](scripts/rescue-ap.sh), [scripts/rescue-ap.conf](scripts/rescue-ap.conf) и `denyinterfaces p2p0` в `/etc/dhcpcd.conf`);
   - **активируется только при отсутствии настроенного Wi-Fi** (если в `/bkupgrade/data/wpa_supplicant.conf` нет ни одного блока `network=`, например после сброса к заводским): поднимает на интерфейсе `p2p0` открытую сеть `Lite2-ADB-Rescue` без пароля, раздаёт IP из `10.10.10.10–49` и держит открытым сетевой ADB на `10.10.10.1:5555`;
   - **автоматически выключается** (закрывает `hostapd`, `rescue-dhcpd` и кладёт `p2p0`), как только в `wpa_supplicant.conf` появляется настроенная Wi-Fi сеть. В обычной работе открытая точка доступа не вещает.
+- **Автообновление VPN-подписки на самой колонке ([scripts/sub-update.sh](scripts/sub-update.sh)):**
+  - ссылка подписки хранится локально в `/data/opt/alisa-cli/sub.url` (`chmod 600`);
+  - скрипт на чистом BusyBox `sh` + `awk` скачивает подписку напрямую (`wget`), декодирует base64 и проверяет каждый узел в изолированном Xray-стенде на `:18089` с реальной пробой `vpn-health`;
+  - выбирает самый быстрый рабочий узел (`chatgpt_http_status: 200`), сохраняет `direct`-маршруты Яндекса, автоматически обходит XHTTP-ошибку 400 (`mode: stream-one`, `xPaddingBytes: 100-200`), никогда не применяет нерабочий конфиг и оставляет откат `vless.json.prev`;
+  - интегрирован в `vpn.sh watch`: синхронизируется через ~30 с после старта, каждые 6 часов в режиме ожидания и сразу после 2 подряд ошибок `vpn-health`.
 
 ---
 
 ## Структура репозитория
 
+- [scripts/sub-update.sh](scripts/sub-update.sh) — автономный BusyBox-апдейтер VLESS-подписки с бенчмарком узлов и откатом без риска для текущего туннеля.
 - [scripts/S98zautonomy](scripts/S98zautonomy) — компактный init-страж автономности (`/bkupgrade/ota`, резервный DNS, маркеры ADB и запуск аварийной точки доступа при отсутствии Wi-Fi).
 - [scripts/rescue-ap.sh](scripts/rescue-ap.sh), [scripts/rescue-ap.conf](scripts/rescue-ap.conf), [scripts/rescue-dhcpd.c](scripts/rescue-dhcpd.c) — открытая Wi-Fi точка доступа `Lite2-ADB-Rescue` (`10.10.10.1:5555`) и мини-DHCPv4 сервер для восстановления ADB после сброса.
 
