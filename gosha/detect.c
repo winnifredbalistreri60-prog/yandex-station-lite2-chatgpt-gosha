@@ -120,10 +120,17 @@ static void accept_audio(short *pcm,int n,int test){
   float conf;int code=predict(&conf);
   if(test&&code)printf("%d %d %.5f\n",ticks,code,conf);
   if(!test&&code&&conf>.75f){printf("see code=%d conf=%d votes=%d,%d\n",code,(int)(conf*10000),votes[1],votes[2]);fflush(stdout);}
-  for(int j=1;j<=2;j++)votes[j]=(code==j&&conf>=(j==1?.84f:.82f))?votes[j]+1:0;
+  votes[1]=(code==1&&conf>=.84f)?votes[1]+1:0;
+  votes[2]=(code==2&&conf>=.80f)?2:(code==2&&conf>=.72f)?votes[2]+1:0;
   if(test||!code||votes[code]<2)continue;
   if(!unmuted()||((code==1)==active()))continue;
   if(access("/tmp/alisa-standalone/gosha-enabled",F_OK)==0){
+   if(code==1){
+    int mk=open("/tmp/alisa-standalone/gosha-opening",O_WRONLY|O_CREAT|O_TRUNC,0600);
+    if(mk>=0)close(mk);
+   }else{
+    unlink("/tmp/alisa-standalone/gosha-opening");
+   }
    spawn_action(code);
    if(code==1)flash_green();
    printf("action=%d conf=%d\n",code,(int)(conf*10000));fflush(stdout);

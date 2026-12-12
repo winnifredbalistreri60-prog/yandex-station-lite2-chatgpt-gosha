@@ -14,7 +14,17 @@
    - При срабатывании «Гоша» (два подряд кадра через 40 мс с уверенностью `>= 0.84` и неактивном чате) `spawn_action()` немедленно запускает `/data/opt/alisa-standalone/bin/alisa-standalone open` через `fork()` + `execl()`.
    - Одновременно с подключением `flash_green()` на 450 мс отключает триггер `led_ring_fb` и зажигает `plum:green:ring1..3` яркостью `180`, затем (только если диалог ещё не перехватил светодиоды — проверка `!active()`) возвращает `led_ring_fb`.
    - Дальше индикацией управляет штатный `indicator.sh` (`pulse-green`, режим `active`).
-   - При «Гоша, хватит» (два кадра `>= 0.82` при активном `microphone.sock`) вызывается `alisa-standalone close`.
+   - При «Гоша, хватит» (при активном `microphone.sock`: 1 кадр `>= 0.80` или 2 подряд `>= 0.72`) вызывается `alisa-standalone close`.
+4. **`display` ([gosha/display.c](../gosha/display.c)) — анимация 7-сегментного дисплея (36 LED `plum:white:clock*`):**
+   - В простое не потребляет CPU (`0` тиков за 5 с) и не трогает дисплей — часы полностью принадлежат `maind`.
+   - При старте (`gosha-opening` от `detect`) и активном чате перехватывает `plum:white:clock*/brightness` через временные bind-монтирования в `/tmp/gosha-display/` (`shadow` + `original`), чтобы `maind` не перерисовывал цифры поверх анимации.
+   - Раз в ~200 мс (каждые 3 кадра) читает `alisa-standalone status`:
+     - подключение (`opening`): плавное раскрытие глаз `-  -` → `o  o` → `O  O` и круговой огонёк загрузки по периметру;
+     - ожидание речи (`listening`): спокойные дышащие глазки с редким естественным морганием;
+     - обдумывание (`thinking`): бегущая волна по 12 внешним сегментам;
+     - ответ (`speaking`): 4-полосный голосовой эквалайзер, срабатывающий только при реальном росте `audio.audible_blocks` (или `last_server_state == "speaking"`) и масштабирующийся от числа блоков.
+   - При закрытии чата плавно закрывает глазки (`o  o` → `-  -`), записывает в `original` последний кадр теневого `shadow` (куда `maind` продолжал писать точное время) и чисто размонтирует все 36 оверлеев.
+   - Для быстрой проверки эффектов без вызова голосом предусмотрен автономный режим `./display preview`.
 
 ---
 
@@ -24,7 +34,7 @@
 - [synth.py](../gosha/synth.py) — генерация фраз «Гоша», «Гоша, хватит» и ~90 похожих/бытовых негативных фраз («кошка», «Гриша», «хорошо», «Алиса», «хватит» и т. п.) на 9 синтетических голосах (5 вариантов `espeak-ng` + 4 русских голоса Piper: `denis`, `dmitri`, `irina`, `ruslan`).
 - [augment.py](../gosha/augment.py) + [features.py](../gosha/features.py) — изменение скорости (0.76–1.28×), реверберация комнаты, сдвиг позиции в окне, розовый/белый шум.
 - [train.py](../gosha/train.py) — обучение PyTorch CNN (`1→12→20→32→48`), фьюзинг `Conv2d+BatchNorm2d` и экспорт `weights.bin`.
-- [holdout.py](../gosha/holdout.py) + [checkhold.py](../gosha/checkhold.py) — отложенная проверка на новых фразах. На шаге 40 мс (`ticks%2`) с порогами `0.84` / `0.82`: **112/112** открытий, **96/96** закрытий, **3/148** ложных открытий, **0/148** ложных закрытий.
+- [holdout.py](../gosha/holdout.py) + [checkhold.py](../gosha/checkhold.py) — отложенная проверка на новых фразах. На шаге 40 мс (`ticks%2`) с порогом открытия `0.84` (2 кадра) и закрытия `0.80`/`0.72` (1 или 2 кадра): **112/112** открытий, **96/96** закрытий, **3/148** ложных открытий, **4/148** ложных закрытий (закрытие возможно только при уже открытом чате).
 
 ---
 
@@ -34,7 +44,7 @@
 
 ```sh
 cd gosha
-bash build.sh    # собирает testpc, detect и vqe_tap.so
+bash build.sh    # собирает testpc, detect, display и vqe_tap.so
 ```
 
 Интеграция поверх установленного `Alisa Voice 0.3.12`:
@@ -43,7 +53,7 @@ bash build.sh    # собирает testpc, detect и vqe_tap.so
    ```sh
    python3 gosha/patch_run_sh.py run.sh.orig run.sh.patched
    ```
-3. Скопировать `run.sh`, `vqe_tap.so`, `gosha/detect`, `gosha/weights.bin`, создать маркер `/data/opt/alisa-standalone/gosha/enabled`, обновить `SHA256SUMS` и проверить `sha256sum -c SHA256SUMS`.
+3. Скопировать `run.sh`, `vqe_tap.so`, `gosha/detect`, `gosha/display`, `gosha/weights.bin`, создать маркер `/data/opt/alisa-standalone/gosha/enabled`, обновить `SHA256SUMS` и проверить `sha256sum -c SHA256SUMS`.
 
 ---
 

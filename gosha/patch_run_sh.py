@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Patch stock Alisa Voice run.sh to launch and clean up gosha/detect."""
+"""Patch stock Alisa Voice run.sh to launch and clean up gosha/detect and gosha/display."""
 from pathlib import Path
 import sys
 
@@ -18,26 +18,34 @@ def patch_run_sh(src_path: Path, dst_path: Path) -> None:
 
     s = s.replace(
         "        task_child_pid=''",
-        "        wake_pid=''\n        task_child_pid=''",
+        "        wake_pid=''\n        display_pid=''\n        task_child_pid=''",
         1,
     )
     s = s.replace(
         "            trap ':' HUP INT TERM",
         """            trap ':' HUP INT TERM
+            if [ -n "$display_pid" ]; then
+                kill "$display_pid" 2>/dev/null || true
+                wait "$display_pid" 2>/dev/null || true
+            fi
             if [ -n "$wake_pid" ]; then
                 kill "$wake_pid" 2>/dev/null || true
                 wait "$wake_pid" 2>/dev/null || true
             fi
-            rm -f "$RUNTIME/gosha.sock" "$RUNTIME/gosha-enabled\"""",
+            rm -f "$RUNTIME/gosha.sock" "$RUNTIME/gosha-enabled" "$RUNTIME/gosha-opening\"""",
         1,
     )
     s = s.replace(
         "                echo 'Standalone runtime ready'",
         """                if [ -x "$BASE/gosha/detect" ] && [ ! -e "$BASE/gosha/off" ]; then
-                    rm -f "$RUNTIME/gosha.sock" "$RUNTIME/gosha-enabled"
+                    rm -f "$RUNTIME/gosha.sock" "$RUNTIME/gosha-enabled" "$RUNTIME/gosha-opening"
                     if [ -f "$BASE/gosha/enabled" ]; then touch "$RUNTIME/gosha-enabled"; fi
                     (cd "$BASE/gosha" && exec ./detect) >"$RUNTIME/gosha.log" 2>&1 &
                     wake_pid=$!
+                    if [ -x "$BASE/gosha/display" ] && [ -f "$BASE/gosha/enabled" ]; then
+                        (cd "$BASE/gosha" && exec ./display) >"$RUNTIME/gosha-display.log" 2>&1 &
+                        display_pid=$!
+                    fi
                 fi
                 echo 'Standalone runtime ready'""",
         1,

@@ -9,7 +9,7 @@
 - **Штатная «Алиса»:** полностью работает на встроенных споттерах, запросы к Яндексу идут напрямую (в обход VPN).
 - **Нативный ChatGPT Voice:** [Alisa Voice 0.3.12](https://github.com/rison1337/Alisa-ChatGPT-voice-assistant) непосредственно на колонке (`maind` и `libyandex_evil.so` подтверждены точными хешами, `wrapped` формат).
 - **Локальный wake-word «Гоша» / «Гоша, хватит»:** компактная свёрточная нейросеть на C (`detect` + `weights.bin`, 92 КБ, ~2% одного ядра CPU), перехватывающая аудиопоток после VQE без записи на диск и отправки в облако.
-- **Индикация:** при слове **«Гоша»** мгновенно (параллельно с подключением) вспыхивает зелёное кольцо на 450 мс, во время активного диалога с ChatGPT горит `pulse-green` (`active`).
+- **Индикация и дисплей:** при слове **«Гоша»** мгновенно (параллельно с подключением) вспыхивает зелёное кольцо на 450 мс, во время активного диалога с ChatGPT горит `pulse-green` (`active`), а отдельный аниматор дисплея ([display.c](gosha/display.c)) показывает на 7-сегментных часах спокойные дышащие глазки в режиме ожидания, волну по контуру при обдумывании, 4-полосный голосовой эквалайзер по реальному звуку речи (`audible_blocks`) при ответе и плавно возвращает точное время при выходе.
 - **Встроенный Xray:** `VLESS + XHTTP + TLS` с `fwmark 0xa150` и раздельным роутингом (Яндекс и локальная сеть — `direct`, ChatGPT — через VLESS).
 - **Доступ и защита:** постоянный **SSH (`dropbear` :2222)** по ключу, закреплённый сетевой **ADB (`:5555`, `chattr +i`)**, постоянное отключение **OTA** (`--updatesd` удалён, `ota_script.pub` и `device_ota_update.sh` заменены на заглушки), 100% автономный старт после отключения питания.
 
@@ -24,7 +24,9 @@
 | Не откликалась на «Алису» и требовала экспериментальный режим в `factory-10` | В `factory-10` не было встроенных `spotter_models` и отличался формат `maind` | Переход на постоянный `retail 0.369.1.50` с проверенными `maind` / `libyandex_evil.so` и встроенными споттерами |
 | Риск «кирпича» при полном `.swu`-обновлении | Официальный `.swu` перезаписывает загрузчик (`mtd0`, `mtd1`), при обрыве питания восстановление возможно только по USB | Загрузка в `factory-10`, распаковка `.swu` и точечная запись **только** `rootfs.ubifs` в `ubi0_0`, затем патч CA/OTA/SSH до первой перезагрузки |
 | Трафик Яндекса не должен идти через зарубежный VPN | Общее перенаправление поломает или замедлит Алису/Кинопоиск/Музыку | Изоляция сокетов клиента через `mark.so` (`fwmark 0xa150`) + `sniffing` и `direct`-правила для доменов и подсетей Яндекса в `vless.json` |
-| Детектор «Гоша» сначала не срабатывал, затем открывал чат ~4.2 с | Слишком строгий порог и шаг 80 мс; 600 мс блокирующей зелёной вспышки до `system("alisa-standalone open")` | Шаг 40 мс и пороги `0.84`/`0.82`; неблокирующий `fork()` + `execl()` параллельно с 450 мс зелёной вспышкой → открытие **~3.4–3.5 с** (STUN оставлен включённым, без него +1 с) |
+| Детектор «Гоша» сначала не срабатывал, затем открывал чат ~4.2 с | Слишком строгий порог и шаг 80 мс; 600 мс блокирующей зелёной вспышки до `system("alisa-standalone open")` | Шаг 40 мс и порог открытия `0.84`; неблокирующий `fork()` + `execl()` параллельно с 450 мс зелёной вспышкой → открытие **~3.4–3.5 с** (STUN оставлен включённым, без него +1 с) |
+| Фраза «Гоша, хватит» определялась на 1 кадре и не закрывала чат | Длинная фраза из двух слов помещалась в окно 1.29 с лишь на один шаг (уверенность `83–87%`) | Закрытие при активном чате переведено на срабатывание с 1 кадра `>= 0.80` (или 2 кадров `>= 0.72`) |
+| В режиме ChatGPT на дисплее Лайт 2 оставались обычные часы | Встроенный `clock-eyes.sh` рассчитан только на Мини 3 (`bergamot`) | Написан [gosha/display.c](gosha/display.c): изоляция sysfs-файлов яркости через bind-mount, глазки, волна мысли, эквалайзер под реальную речь и возврат точных часов |
 
 ---
 
@@ -42,7 +44,7 @@
 - [docs/01-retail-recovery-and-patch.md](docs/01-retail-recovery-and-patch.md) — диагностика памяти MTD/UBI, восстановление `retail` из `factory-10`, патч CA-бандла, постоянная блокировка OTA, SSH (`dropbear`) и Wi-Fi 2.4 ГГц.
 - [docs/02-xray-and-alisa-voice.md](docs/02-xray-and-alisa-voice.md) — SSH-ключи, установка Alisa Voice 0.3.12, настройка Xray с обходом Яндекса, зелёная подсветка и проверка автономного ребута.
 - [docs/03-gosha-wakeword.md](docs/03-gosha-wakeword.md) — устройство, обучение, сборка, интеграция и оптимизация задержки локального детектора «Гоша».
-- [gosha/](gosha/) — исходный код на C ([detect.c](gosha/detect.c)), патч аудиоперехвата ([vqe_tap.patch](gosha/vqe_tap.patch)), скрипт сборки ([build.sh](gosha/build.sh)), пайплайн обучения и проверки ([synth.py](gosha/synth.py), [augment.py](gosha/augment.py), [features.py](gosha/features.py), [train.py](gosha/train.py), [holdout.py](gosha/holdout.py), [checkhold.py](gosha/checkhold.py)), готовые веса ([weights.bin](gosha/weights.bin)) и патчер `run.sh` ([patch_run_sh.py](gosha/patch_run_sh.py)).
+- [gosha/](gosha/) — исходный код на C ([detect.c](gosha/detect.c), [display.c](gosha/display.c)), патч аудиоперехвата ([vqe_tap.patch](gosha/vqe_tap.patch)), скрипт сборки ([build.sh](gosha/build.sh)), пайплайн обучения и проверки ([synth.py](gosha/synth.py), [augment.py](gosha/augment.py), [features.py](gosha/features.py), [train.py](gosha/train.py), [holdout.py](gosha/holdout.py), [checkhold.py](gosha/checkhold.py)), готовые веса ([weights.bin](gosha/weights.bin)) и патчер `run.sh` ([patch_run_sh.py](gosha/patch_run_sh.py)).
 - [configs/](configs/) — шаблоны и init-скрипты без секретов ([vless.template.json](configs/vless.template.json), [S99zdropbear](configs/S99zdropbear), [S99zz-alisa-voice](configs/S99zz-alisa-voice), [device_ota_update.sh](configs/device_ota_update.sh), [alisa.wrapper.sh](configs/alisa.wrapper.sh)).
 
 ---

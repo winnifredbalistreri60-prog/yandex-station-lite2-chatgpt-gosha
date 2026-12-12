@@ -12,6 +12,7 @@ torchlib/
 support/
 testpc
 detect
+display
 vqe_tap.so
 vless.json
 session.json
