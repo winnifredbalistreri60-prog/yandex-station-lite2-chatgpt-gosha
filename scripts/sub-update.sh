@@ -39,7 +39,19 @@ cleanup() {
 }
 trap cleanup EXIT HUP INT TERM
 
-if ! wget -qO "$TMP/raw.txt" -T 12 "$SUB_URL"; then
+if [ -x "$BASE/https-get" ]; then
+    if ! "$BASE/https-get" "$SUB_URL" > "$TMP/raw.txt" 2>/dev/null || [ ! -s "$TMP/raw.txt" ]; then
+        fetched=0
+        for try in 1 2 3 4; do
+            if env ALISA_VPN_REQUIRED=1 LD_PRELOAD="$MARK" "$BASE/https-get" "$SUB_URL" > "$TMP/raw.txt" 2>/dev/null && [ -s "$TMP/raw.txt" ]; then
+                fetched=1
+                break
+            fi
+            sleep 1
+        done
+        [ "$fetched" -eq 1 ] || { log "fetch_failed"; exit 1; }
+    fi
+elif ! wget -qO "$TMP/raw.txt" -T 12 "$SUB_URL"; then
     log "fetch_failed"
     exit 1
 fi
