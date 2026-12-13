@@ -116,12 +116,13 @@ static void accept_audio(short *pcm,int n,int test){
   if(pos<320)continue;
   pos=0;frame();memmove(samples,samples+320,192*sizeof(short));
   ticks++;if(quiet){quiet--;continue;}
-  if(ticks<15||ticks%2)continue;
+  int stride20=(test==2)||(!test&&active());
+  if(ticks<15||(!stride20&&(ticks%2)))continue;
   float conf;int code=predict(&conf);
   if(test&&code)printf("%d %d %.5f\n",ticks,code,conf);
   if(!test&&code&&conf>.75f){printf("see code=%d conf=%d votes=%d,%d\n",code,(int)(conf*10000),votes[1],votes[2]);fflush(stdout);}
   votes[1]=(code==1&&conf>=.84f)?votes[1]+1:0;
-  votes[2]=(code==2&&conf>=.80f)?2:(code==2&&conf>=.72f)?votes[2]+1:0;
+  votes[2]=(code==2&&conf>=.85f)?votes[2]+1:0;
   if(test||!code||votes[code]<2)continue;
   if(!unmuted()||((code==1)==active()))continue;
   if(access("/tmp/alisa-standalone/gosha-enabled",F_OK)==0){
@@ -143,8 +144,9 @@ int main(int argc,char **argv){
  if(!f||fread(weights,sizeof(float),50000,f)!=23119)return 2;
  fclose(f);
  short pcm[160];
- if(argc>1&&!strcmp(argv[1],"test")){
-  int n;while((n=fread(pcm,2,160,stdin)))accept_audio(pcm,n,1);
+ if(argc>1&&(!strcmp(argv[1],"test")||!strcmp(argv[1],"test20"))){
+  int tmode=!strcmp(argv[1],"test20")?2:1;
+  int n;while((n=fread(pcm,2,160,stdin)))accept_audio(pcm,n,tmode);
   return 0;
  }
  int fd=socket(AF_UNIX,SOCK_DGRAM|SOCK_CLOEXEC,0);
